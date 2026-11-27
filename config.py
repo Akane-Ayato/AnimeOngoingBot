@@ -10,7 +10,7 @@ from pyrogram import filters
 
 load_dotenv()
 
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 START_TIME = time.time()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -77,6 +77,15 @@ MANHWA_PAGES = max(1, _int("MANHWA_PAGES", 2))             # API pages (20 items
 MANHWA_MAX_PER_CYCLE = max(1, _int("MANHWA_MAX_PER_CYCLE", 20))
 # Only post these formats (comma separated, e.g. "Manhwa,Manhua"). Empty = everything the API returns.
 MANHWA_FORMATS = {x.strip().lower() for x in os.getenv("MANHWA_FORMATS", "").split(",") if x.strip()}
+
+# ---- Manhwa MAIN channel: full series posts made by hand with /manga_post (empty = command disabled) ----
+MANHWA_MAIN_CHANNEL_ID = _chat(os.environ["MANHWA_MAIN_CHANNEL_ID"]) if os.getenv("MANHWA_MAIN_CHANNEL_ID", "").strip() else None
+MAIN_UPDATES_URL = os.getenv("MAIN_UPDATES_URL", "https://t.me/+scVkrUr6Wd40NjQ1")      # button: updates
+MAIN_CHANNEL_URL = os.getenv("MAIN_CHANNEL_URL", "https://t.me/MMWC_VOID")              # button: main channel
+MAIN_COMMUNITY_URL = os.getenv("MAIN_COMMUNITY_URL", "https://t.me/comix_manhwa")       # button: community
+MAIN_POSTER_THEME = os.getenv("MAIN_POSTER_THEME", "2").strip()                         # 1 cyan, 2 crimson, 3 lavender, 4 sage
+MAIN_POSTER_BRAND = os.getenv("MAIN_POSTER_BRAND", "MANHWA VOID")
+MAIN_POSTER_HANDLE = os.getenv("MAIN_POSTER_HANDLE", "@MMWC_VOID")
 
 # Admin approval: manhwa carrying any of these tags are NOT uploaded until the owner presses Upload.
 # Comma separated, case-insensitive. Empty = never ask.
