@@ -135,6 +135,8 @@ async def main():
     await check_channel(app)
     if manhwa_handler.enabled():
         await check_channel(app, config.MANHWA_CHANNEL_ID, "manhwa")
+    if config.MANHWA_MAIN_CHANNEL_ID is not None:
+        await check_channel(app, config.MANHWA_MAIN_CHANNEL_ID, "manhwa main")
     tmp_task = asyncio.create_task(tempfiles.janitor())
     poller.start(app)
     manhwa_poller.start(app)
