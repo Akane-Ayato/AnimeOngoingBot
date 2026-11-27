@@ -25,6 +25,8 @@
 - **Embed verification** — before posting, the bot confirms the episode really has a playable embed on `/series/{id}`, so the Watch Now button never opens an empty page. Not ready yet? It retries next cycle.
 - **Two poster designs** — anime: white page with red corner bands, genre chips, highlighted description, Watch Now button and a small "Anime Void" credit. Manhwa: red block with a landscape cover card, genre + rating chips, MMWC VOID header. Both are 16:9, built from the API cover.
 - **Manhwa updates** — monitors `b.toonking.xyz/api/local-manga`, posts every new chapter to its own channel with the title and two links (chapter + series) on your manhwa site, and its own buttons via `/m_btn`.
+- **Manhwa filters** — titles whose slug contains `raw` (e.g. `rearing-log-raw`) and slugs with emoji, non-English or %-encoded characters are never uploaded.
+- **Admin approval** — manhwa tagged **Adult** are not uploaded until you press **Upload** (or **Cancel**) on a card the bot DMs you. Requests are stored in MongoDB, so waiting days or restarting the bot is fine. `/pending` re-sends the waiting cards.
 - **Clean descriptions** — encoded characters repaired, links, markdown and source credits removed before anything goes on a poster or caption.
 - **Storage stays empty** — downloaded covers and rendered posters are temp files deleted after 5 minutes.
 - **Post designer** — replace the default caption with your own template using placeholders (`{title}`, `{episode}`, `{status}` …). The synopsis auto-trims to fit Telegram's caption limit.
@@ -44,6 +46,7 @@
 |---|---|
 | `/start` | Register and open the start screen (random image + About / Help buttons) |
 | `/help` | Help screen *(owners also see the command list)* |
+| `/pending` | Re-send every manhwa approval card that is still waiting for your answer *(owner)* |
 | `/pause` | Stop API checking (anime **and** manhwa) *(owner)* |
 | `/resume` | Start checking again, runs a check immediately *(owner)* |
 | `/check` | Run one check of both APIs right now *(owner)* |
@@ -128,6 +131,8 @@ Set these in `.env` (or as platform environment variables). Never commit real va
 | `MANHWA_BRAND` | – | Header text on the manhwa poster (default `MMWC VOID`) |
 | `MANHWA_PAGES` | – | Pages (20 titles each) scanned per check (default `2`) |
 | `MANHWA_MAX_PER_CYCLE` | – | Max manhwa posts per check, the rest wait for the next one (default `20`) |
+| `MANHWA_APPROVAL_TAGS` | – | Tags that need your approval (default `adult`, empty = never ask) |
+| `MANHWA_APPROVAL_MODE` | – | `series` (default: Upload approves all future chapters, Cancel blocks the title) or `chapter` (ask every chapter) |
 | `MANHWA_FORMATS` | – | Only post these formats, e.g. `Manhwa,Manhua` (empty = everything) |
 | `ANIME_CREDIT` | – | Small credit on the anime poster (default `Anime Void`) |
 | `POSTER_SS` | – | Poster supersampling 1–3 (default `2`; use `1` on tiny hosts) |
@@ -166,7 +171,11 @@ On the very first run the bot only **remembers** the shows that are airing right
 » Read Here               → https://manhwavoid.space/title/{slug}
 ```
 
-On the first run the bot only remembers the current titles. All formats and adult titles are posted unless you set `MANHWA_FORMATS`.
+On the first run the bot only remembers the current titles. All formats are posted unless you set `MANHWA_FORMATS`.
+
+**Never uploaded:** slugs with `raw` as a word (`…-raw`; words like `draw` or `strawberry` are fine) and slugs with anything other than letters, digits, `-`, `_`, `.`.
+
+**Approval flow (Adult tag):** the first time an Adult-tagged title would be uploaded, you get a card with **✓ Upload** / **✕ Cancel**. In `series` mode, Upload posts the newest chapter now and every future chapter automatically; Cancel blocks the title for good. While you haven't answered, the title is skipped without repeated cards, and the request is kept up to date with the newest chapter. `/post` and `/batch_post` are your own manual commands and skip the approval step (but not the slug filter).
 
 ## 🔄 How a new episode is detected
 
@@ -194,6 +203,7 @@ Unknown shows are posted only when *Currently Airing*; unknown finished shows ar
 │   ├── settings.py              # pause, resume, set_int, sticker, post_design, status, restart
 │   ├── chnl_handler.py          # posting engine, poller, /check, /post, /batch_post
 │   ├── manhwa_handler.py        # manhwa poller + posting engine
+│   ├── approvals.py             # Adult-tag approval cards, Upload / Cancel, /pending
 │   ├── api_handler.py           # anime + manhwa API fetching, retries, episode logic, health checks
 │   ├── postmaker.py             # captions, image download, poster rendering
 │   ├── poster_kit.py            # shared poster drawing toolkit
@@ -218,6 +228,7 @@ Unknown shows are posted only when *Currently Airing*; unknown finished shows ar
 | `users` | Everyone who pressed `/start` |
 | `posted` | Last posted episode per anime — the duplicate-protection memory |
 | `manhwa` | Last posted chapter per manhwa slug |
+| `approvals` | Approval requests (pending / approved / cancelled) |
 | `settings` | Paused state, interval, post style, sticker, `/c_btn` and `/m_btn` buttons, seeding flags |
 
 ## 🧰 Troubleshooting
