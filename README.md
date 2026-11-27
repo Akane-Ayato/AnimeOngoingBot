@@ -25,6 +25,7 @@
 - **Embed verification** — before posting, the bot confirms the episode really has a playable embed on `/series/{id}`, so the Watch Now button never opens an empty page. Not ready yet? It retries next cycle.
 - **Two poster designs** — anime: white page with red corner bands, genre chips, highlighted description, Watch Now button and a small "Anime Void" credit. Manhwa: red block with a landscape cover card, genre + rating chips, MMWC VOID header. Both are 16:9, built from the API cover.
 - **Manhwa updates** — monitors `b.toonking.xyz/api/local-manga`, posts every new chapter to its own channel with the title and two links (chapter + series) on your manhwa site, and its own buttons via `/m_btn`.
+- **Manhwa main channel** — `/manga_post <series url or slug>` posts a complete series to a third channel: a 1600x900 poster (crimson design, 4 themes), a small-caps caption (type, rating, status, chapters, genres, link-free synopsis trimmed to Telegram's caption limit) and four coloured buttons (Read Chapters, Updates, Main Chnl, Community).
 - **Manhwa filters** — titles whose slug contains `raw` (e.g. `rearing-log-raw`) and slugs with emoji, non-English or %-encoded characters are never uploaded.
 - **Admin approval** — manhwa tagged **Adult** are not uploaded until you press **Upload** (or **Cancel**) on a card the bot DMs you. Requests are stored in MongoDB, so waiting days or restarting the bot is fine. `/pending` re-sends the waiting cards.
 - **Clean descriptions** — encoded characters repaired, links, markdown and source credits removed before anything goes on a poster or caption.
@@ -46,6 +47,7 @@
 |---|---|
 | `/start` | Register and open the start screen (random image + About / Help buttons) |
 | `/help` | Help screen *(owners also see the command list)* |
+| `/manga_post <url\|slug>` | Post a full series on the manhwa **main** channel, e.g. `/manga_post https://b.toonking.xyz/api/local-manga?id=eleceed` *(owner)* |
 | `/pending` | Re-send every manhwa approval card that is still waiting for your answer *(owner)* |
 | `/pause` | Stop API checking (anime **and** manhwa) *(owner)* |
 | `/resume` | Start checking again, runs a check immediately *(owner)* |
@@ -131,6 +133,9 @@ Set these in `.env` (or as platform environment variables). Never commit real va
 | `MANHWA_BRAND` | – | Header text on the manhwa poster (default `MMWC VOID`) |
 | `MANHWA_PAGES` | – | Pages (20 titles each) scanned per check (default `2`) |
 | `MANHWA_MAX_PER_CYCLE` | – | Max manhwa posts per check, the rest wait for the next one (default `20`) |
+| `MANHWA_MAIN_CHANNEL_ID` | – | Channel for `/manga_post` (`-100…`). Empty = command disabled. The bot must be admin there |
+| `MAIN_UPDATES_URL` / `MAIN_CHANNEL_URL` / `MAIN_COMMUNITY_URL` | – | Targets of the 3 fixed buttons (defaults are your links) |
+| `MAIN_POSTER_THEME` | – | `1` cyan, `2` crimson (default), `3` lavender, `4` sage |
 | `MANHWA_APPROVAL_TAGS` | – | Tags that need your approval (default `adult`, empty = never ask) |
 | `MANHWA_APPROVAL_MODE` | – | `series` (default: Upload approves all future chapters, Cancel blocks the title) or `chapter` (ask every chapter) |
 | `MANHWA_FORMATS` | – | Only post these formats, e.g. `Manhwa,Manhua` (empty = everything) |
@@ -158,6 +163,15 @@ On the very first run the bot only **remembers** the shows that are airing right
 - **Render** — push the repo to GitHub, create a Blueprint from `render.yml`, fill in the secret variables. The bot serves `/health` and pings its own public URL every 10 minutes. Render's disk resets on redeploy, which only affects logs — everything else is in MongoDB.
 - **VPS** — run under `systemd`, `pm2` or `screen`. `/restart` works under any supervisor.
 - **Local** — `python main.py`. Set `WEB_SERVER=0` if you don't want the health port.
+
+## 📰 Main channel post (`/manga_post`)
+
+```
+/manga_post https://b.toonking.xyz/api/local-manga?id=eleceed
+/manga_post eleceed                      (same thing, slug shortcut)
+```
+
+The bot reads the series detail, makes the poster from `coverImage`, strips every link and markdown from the synopsis, trims it so the caption fits 1024 characters, and posts it with the four buttons. Button colours use Kurigram's `ButtonStyle` (blue / red / green); if Telegram ever refuses them the post is retried with plain buttons, then as text. Slugs with `raw` or emoji / non-English characters are refused here too.
 
 ## 📚 How a new manhwa chapter is detected
 
@@ -204,6 +218,8 @@ Unknown shows are posted only when *Currently Airing*; unknown finished shows ar
 │   ├── chnl_handler.py          # posting engine, poller, /check, /post, /batch_post
 │   ├── manhwa_handler.py        # manhwa poller + posting engine
 │   ├── approvals.py             # Adult-tag approval cards, Upload / Cancel, /pending
+│   ├── main_channel.py          # /manga_post: main-channel poster, caption, coloured buttons
+│   ├── poster_main.py           # main-channel poster design
 │   ├── api_handler.py           # anime + manhwa API fetching, retries, episode logic, health checks
 │   ├── postmaker.py             # captions, image download, poster rendering
 │   ├── poster_kit.py            # shared poster drawing toolkit
@@ -218,7 +234,7 @@ Unknown shows are posted only when *Currently Airing*; unknown finished shows ar
 │   └── logger_error_handler.py  # logging, error alerts, /logs
 └── assets/
     ├── logo.jpg
-    └── fonts/                   # Poppins Bold/Medium, Lilita One (OFL)
+    └── fonts/                   # Poppins Bold/Medium, Lilita One (OFL), DejaVu Sans / Bold
 ```
 
 ## 🗄 Data Stored in MongoDB
