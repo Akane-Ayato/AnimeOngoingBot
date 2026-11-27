@@ -10,7 +10,7 @@ from pyrogram import filters
 
 load_dotenv()
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 START_TIME = time.time()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -77,6 +77,13 @@ MANHWA_PAGES = max(1, _int("MANHWA_PAGES", 2))             # API pages (20 items
 MANHWA_MAX_PER_CYCLE = max(1, _int("MANHWA_MAX_PER_CYCLE", 20))
 # Only post these formats (comma separated, e.g. "Manhwa,Manhua"). Empty = everything the API returns.
 MANHWA_FORMATS = {x.strip().lower() for x in os.getenv("MANHWA_FORMATS", "").split(",") if x.strip()}
+
+# Admin approval: manhwa carrying any of these tags are NOT uploaded until the owner presses Upload.
+# Comma separated, case-insensitive. Empty = never ask.
+MANHWA_APPROVAL_TAGS = {x.strip().lower() for x in os.getenv("MANHWA_APPROVAL_TAGS", "adult").split(",") if x.strip()}
+# "series": one answer per manhwa (Upload = this and all its future chapters, Cancel = never post it)
+# "chapter": every new chapter asks again
+MANHWA_APPROVAL_MODE = "chapter" if os.getenv("MANHWA_APPROVAL_MODE", "series").strip().lower() == "chapter" else "series"
 
 # ---- Posters / temp files ----
 POSTER_SS = max(1, min(3, _int("POSTER_SS", 2)))   # supersampling: 2 = crisp, 1 = half the RAM
